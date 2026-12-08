@@ -3,6 +3,11 @@ import { PrismaClient } from "../generated/prisma";
 
 const prisma = new PrismaClient();
 
+function parseID(value: string | string[] | undefined): number | null {
+    const id = Number(Array.isArray(value) ? value[0] : value);
+    return Number.isInteger(id) && id > 0 ? id : null;
+}
+
 export async function createAgendamento(req: Request, res: Response): Promise<void> {
     const { dataHora, pacienteId, exameId, medicoId } = req.body;
 
@@ -65,8 +70,9 @@ export async function getAgendamentoById(req: Request, res: Response): Promise<v
     const { id } = req.params;
 
     try {
+
         const agendamento = await prisma.agendamento.findUnique({
-            where: { id },
+            where: { id: parseID(id) || 0},
             include: {
                 paciente: true,
                 exame: true,
@@ -74,8 +80,14 @@ export async function getAgendamentoById(req: Request, res: Response): Promise<v
             },
         });
 
+        if(id === undefined || parseID(id) === null) {
+            res.status(400).json({ message: "ID de agendamento inválido" });
+            return
+        }
+
         if(!agendamento) {
             res.status(400).json({ message: "Agendamento não encontrado" });
+            res.status(404).json({ message: "Agendamento não encontrado" });
             return
         }
 
@@ -97,9 +109,14 @@ export async function updateAgendamento(req: Request, res: Response): Promise<vo
             where: {
                 dataHora: new Date(dataHora),
                 exameId,
-                NOT: { id },
+                NOT: { id: parseID(id) || 0 },
             },
         });
+
+        if(id === null || parseID(id) === null) {
+            res.status(400).json({ message: "ID de agendamento inválido" });
+            return
+        }
 
         if(existeAgendamento) {
             res.status(400).json({ message: "Novo horário indisponível" });
@@ -107,7 +124,7 @@ export async function updateAgendamento(req: Request, res: Response): Promise<vo
         }
 
         const agendamento = await prisma.agendamento.update({
-            where: { id },
+            where: { id: parseID(id) || 0 },
             data: {
                 dataHora: new Date(dataHora),
                 pacienteId,
@@ -118,7 +135,12 @@ export async function updateAgendamento(req: Request, res: Response): Promise<vo
 
         res.json(agendamento);
         return
-    } catch (error) {
+    } catch (error: any) {
+        if(error?.code === "P2025") {
+            res.status(404).json({ message: "Agendamento não encontrado" });
+            return
+        }
+
         console.error("Erro ao atualizar agendamento:", error);
         res.status(500).json({ message: "Erro ao atualizar agendamento" });
         return
@@ -129,11 +151,16 @@ export async function deleteAgendamento(req: Request, res: Response): Promise<vo
     const { id } = req.params;
 
     try {
-        await prisma.agendamento.delete({ where: { id } });
+        await prisma.agendamento.delete({ where: { id: parseID(id) || 0 } });
 
         res.json({ message: "Agendamento deletado com sucesso" });
         return
-    } catch (error) {
+    } catch (error: any) {
+        if(error?.code === "P2025") {
+            res.status(404).json({ message: "Agendamento não encontrado" });
+            return
+        }
+
         console.error("Erro ao deletar agendamento", error);
         res.status(500).json({ message: "Erro ao deletar agendamento" });
         return
