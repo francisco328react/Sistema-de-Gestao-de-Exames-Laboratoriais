@@ -8,7 +8,7 @@ const primsa = new PrismaClient();
 const JWT_SECRET = process.env.JWT_SECRET as string;
 
 export async function register(req: Request, res: Response): Promise<void> {
-    const { name, email, password, role } = req.body;
+    const { name, email, password, role } = req.body ?? {};
     
 
     if(!name || !email || !password) {
@@ -45,19 +45,31 @@ export async function register(req: Request, res: Response): Promise<void> {
 }
 
 export async function login(req: Request, res: Response): Promise<void> {
-    const { email, password } = req.body;
+    const { email, password } = req.body ?? {};
 
-    const user = await primsa.user.findUnique({ where: { email } });
-
-    if(!user || !(await bcrypt.compare(password, user.password))) {
-        res.status(401).json({ error: "Credenciais inválidas" });
-        return
+    if(!email || !password) {
+        res.status(400).json({ error: "Email e senha são obrigatórios" });
+        return;
     }
 
-    const token = jwt.sign({ userId: user?.id, role: user?.role }, JWT_SECRET, {
-        expiresIn: "7d",
-    });
+    try {
+        const user = await primsa.user.findUnique({ where: { email } });
 
-    res.json({ token });
-    return
+        if(!user || !(await bcrypt.compare(password, user.password))) {
+            res.status(401).json({ error: "Credenciais inválidas" });
+            return
+        }
+
+        const token = jwt.sign({ userId: user?.id, role: user?.role }, JWT_SECRET, {
+            expiresIn: "7d",
+        });
+
+        res.json({ token });
+        return
+    } catch (error) {
+        console.error("Erro ao fazer login:", error);
+        res.status(500).json({ error: "Erro ao fazer login" });
+        return
+    }
+    
 }
