@@ -8,10 +8,17 @@ const primsa = new PrismaClient();
 const JWT_SECRET = process.env.JWT_SECRET as string;
 
 export async function register(req: Request, res: Response): Promise<void> {
-    const { name, email, password, role } = req.body;
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const { name, email, password, role } = req.body ?? {};
+    
+
+    if(!name || !email || !password) {
+        res.status(400).json({ error: "Todos os campos são obrigatórios" });
+        return;
+    }
 
     try {
+        const hashedPassword = await bcrypt.hash(password, 10);
+
         const user = await primsa.user.create({
             data: { 
                 name, 
@@ -26,26 +33,43 @@ export async function register(req: Request, res: Response): Promise<void> {
             name: user.name,
             email: user.email,
         });
-    } catch (error) {
+    } catch (error: any) {
+        if(error?.code === "P2002") {
+            res.status(409).json({ error: "Email já cadastrado" });
+            return
+        }
+
         res.status(400).json({ error: "Erro ao registrar usuário. "});
         return
     }
 }
 
 export async function login(req: Request, res: Response): Promise<void> {
-    const { email, password } = req.body;
+    const { email, password } = req.body ?? {};
 
-    const user = await primsa.user.findUnique({ where: { email } });
-
-    if(!user || !(await bcrypt.compare(password, user.password))) {
-        res.status(401).json({ error: "Credenciais inválidas" });
-        return
+    if(!email || !password) {
+        res.status(400).json({ error: "Email e senha são obrigatórios" });
+        return;
     }
 
-    const token = jwt.sign({ userId: user?.id, role: user?.role }, JWT_SECRET, {
-        expiresIn: "7d",
-    });
+    try {
+        const user = await primsa.user.findUnique({ where: { email } });
 
-    res.json({ token });
-    return
+        if(!user || !(await bcrypt.compare(password, user.password))) {
+            res.status(401).json({ error: "Credenciais inválidas" });
+            return
+        }
+
+        const token = jwt.sign({ userId: user?.id, role: user?.role }, JWT_SECRET, {
+            expiresIn: "7d",
+        });
+
+        res.json({ token });
+        return
+    } catch (error) {
+        console.error("Erro ao fazer login:", error);
+        res.status(500).json({ error: "Erro ao fazer login" });
+        return
+    }
+    
 }
