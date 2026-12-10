@@ -42,7 +42,7 @@ export async function getMedicos(req: Request, res: Response): Promise<void> {
             return
         }
 
-        const { name, crm, especialidade, telefone } = req.body;
+        const { name, crm, especialidade, telefone } = req.query;
 
         const medico = await prisma.medico.findMany({
             where: {

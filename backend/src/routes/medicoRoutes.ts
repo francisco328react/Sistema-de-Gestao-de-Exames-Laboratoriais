@@ -7,7 +7,7 @@ const router = Router();
 const equipe = authorize("ADMIN"); // Example roles that are allowed to access the routes
 
 router.post("/medico", authenticate, equipe, cadastroMedico);
-router.get("/medico", authenticate, equipe, getMedicos);
+router.get("/medico", authenticate, getMedicos);
 router.put("/medico/:id", authenticate, equipe, updateMedico);
 router.delete("/medico/:id", authenticate, equipe, deleteMedico);
 
