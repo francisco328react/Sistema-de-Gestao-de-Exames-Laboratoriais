@@ -4,17 +4,25 @@ import { PrismaClient } from "../generated/prisma";
 const prisma = new PrismaClient();
 
 export async function cadastrarPaciente(req: Request, res: Response): Promise<void> {
-    console.log("Entrou na rota de cadastro");
-    
-    const { cpf, dataNasc, telefone, endereco, name } = req.body;
-    console.log("Dados recebido:", {  cpf, dataNasc, telefone, endereco });
+   
+    const userId = (req.user as any)?.userId;
 
-    const userId = req.user!.userId;
-    console.log("ID do usuário autenticado:", userId);
+    if(!userId) {
+        res.status(401).json({ error: "Usuário não autenticado" });
+        return
+    }
+
+    const { cpf, dataNasc, telefone, endereco, name } = req.body;
 
     if(!cpf || !dataNasc || !telefone || !endereco) {
-        console.log("Campos obrigatorios faltando");
         res.status(401).json({ error: "Preencha todos os campos obrigatorios" });
+        return
+    }
+
+    const nascimento = new Date(dataNasc);
+
+    if(isNaN(nascimento.getTime())) {
+        res.status(400).json({ error: "Data de nascimento inválida" });
         return
     }
 
@@ -22,7 +30,7 @@ export async function cadastrarPaciente(req: Request, res: Response): Promise<vo
         const paciente = await prisma.paciente.create({
             data: {
                 cpf,
-                dataNasc: new Date(dataNasc),
+                dataNasc: nascimento,
                 telefone,
                 endereco,
                 name,
@@ -30,28 +38,26 @@ export async function cadastrarPaciente(req: Request, res: Response): Promise<vo
             },
         });
 
-        if (!userId) {
-            res.status(401).json({ error: "Usuário não autenticado" });
+        res.status(201).json(paciente);
+        return
+    } catch (error: any) {
+
+        if(error?.code === 'P2002') {
+            res.status(409).json({ error: "Paciente já cadastrado" });
             return
         }
 
-        console.log("Paciente cadastrado com sucesso", paciente);
-
-        res.status(201).json(paciente);
-        return
-    } catch (error) {
-        res.status(400).json({ error: "Erro ao cadastrar paciente" });
+        res.status(500).json({ error: "Erro interno ao cadastrar paciente" });
         return
     }
 }
 
 export async function getPaciente(req: Request, res: Response): Promise<void> {
     try {
-        //console.log("Entrou na busca pelo paciente");
 
         const userId = (req.user as any)?.userId;
 
-        if (!req.user || typeof req.user.userId !== 'string') {
+        if (!req.user) {
             res.status(401).json({ error: "Usuário não autenticado" });
             return
         }
@@ -76,7 +82,7 @@ export async function getPaciente(req: Request, res: Response): Promise<void> {
             orderBy = { name: orderByName };
         }
 
-        const paciente = await prisma.paciente.findMany({ 
+        const pacientes = await prisma.paciente.findMany({ 
             where: { 
                 userId,
                 name: name ? { contains: String(name), mode: 'insensitive' } : undefined,
@@ -89,14 +95,15 @@ export async function getPaciente(req: Request, res: Response): Promise<void> {
         });
 
         //console.log("Paciente encontrado:", paciente);
+        res.status(200).json(pacientes);
+        return
+    } catch (error: any) {
 
-        if(!paciente || paciente.length === 0) {
-            res.status(404).json({ error: "Paciente(s) não encontrado(s)" });
+        if(error?.code === 'P2002') {
+            res.status(409).json({ error: "Paciente já cadastrado" });
             return
         }
 
-        res.status(200).json(paciente);
-    } catch (error) {
         console.error("Erro ao buscar paciente", error);
         res.status(500).json({ error: "Erro interno ao buscar paciente" });
         return
@@ -107,7 +114,7 @@ export async function atualizarPaciente(req: Request, res: Response): Promise<vo
     try {
         const { id } = req.params;
         const userId = (req.user as any)?.userId;
-        const { name, cpf, dataNasc, telefone, endereco } = req.body;
+        const { name, cpf, dataNasc, telefone, endereco } = req.body ?? {};
 
         const pacienteExiste = await prisma.paciente.findUnique({ where: { id } });
 
@@ -128,7 +135,19 @@ export async function atualizarPaciente(req: Request, res: Response): Promise<vo
         });
 
         res.status(200).json(pacienteAtualizado);
-    } catch (error) {
+        return
+    } catch (error: any) {
+
+        if(error?.code === 'P2002') {
+            res.status(409).json({ error: "Paciente já cadastrado" });
+            return
+        }
+
+        if(error?.name === 'PrismaClientValidationError') {
+            res.status(400).json({ error: "Dados inválidos para atualização do paciente" });
+            return
+        }
+
         console.error("Erro ao autalizar paciente:", error);
         res.status(500).json({ error: "Erro interno ao autalizar paciente" });
         return
@@ -150,7 +169,13 @@ export async function deletarPaciente(req: Request, res: Response): Promise<void
         await prisma.paciente.delete({ where: { id } });
 
         res.status(200).json({ error: "Paciente deletado com sucesso" });
-    } catch (error) {
+    } catch (error: any) {
+
+        if(error?.code === 'P2003') {
+            res.status(409).json({ error: "Paciente possui exames ou agendamentos e não pode ser deletado" });
+            return
+        }
+
         console.error("Erro ao deletar paciente:", error);
         res.status(500).json({ error: "Erro interno ao deletar paciente" });
         return
