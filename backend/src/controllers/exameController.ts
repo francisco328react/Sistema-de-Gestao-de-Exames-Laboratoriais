@@ -133,7 +133,12 @@ export async function deleteExame(req: Request, res: Response): Promise<void> {
 
 export async function lancarLaudo(req: Request, res: Response): Promise<void> {
     const { id } = req.params;
-    const { laudo } = req.body;
+    const { laudo } = req.body ?? {};
+
+    if(!laudo || typeof laudo !== 'string') {
+        res.status(400).json({ error: "Laudo inválido" });
+        return
+    }
 
     try {
         const exame = await prisma.exame.update({
@@ -143,27 +148,33 @@ export async function lancarLaudo(req: Request, res: Response): Promise<void> {
 
         res.json({ message: "Laudo lançado com sucesso!", exame });
         return
-    } catch (error) {
+    } catch (error: any) {
+
+        if(error?.code === 'P2025') {
+            res.status(404).json({ error: "Exame não encontrado" });
+            return
+        }
+
         console.error("Erro ao lançar laudo", error);
         res.status(500).json("Erro ao lançar laudo");
         return
     }
 }
 
-export async function updateLaudoExame(req: Request, res: Response): Promise<void> {
-    const { id } = req.params;
-    const { laudo } = req.body;
+// export async function updateLaudoExame(req: Request, res: Response): Promise<void> {
+//     const { id } = req.params;
+//     const { laudo } = req.body;
 
-    try {
-        const exame = await prisma.exame.update({
-            where: { id },
-            data: { laudo },
-        });
+//     try {
+//         const exame = await prisma.exame.update({
+//             where: { id },
+//             data: { laudo },
+//         });
 
-        res.status(200).json(exame);
-        return
-    } catch (error) {
-        res.status(500).json({ message: "Erro ao lançar laudo", error });
-        return
-    }
-}
+//         res.status(200).json(exame);
+//         return
+//     } catch (error) {
+//         res.status(500).json({ message: "Erro ao lançar laudo", error });
+//         return
+//     }
+// }
