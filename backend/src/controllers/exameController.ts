@@ -37,7 +37,7 @@ export async function getAllExames(req: Request, res: Response): Promise<void> {
         const exames = await prisma.exame.findMany({
             include: {
                 paciente: true,
-                user: true,
+                user: { select: { id: true, name: true, email: true } },
             },
         });
 
