@@ -30,12 +30,6 @@ export function Dashboard() {
           Agendamentos
         </Link>
         <Link
-          to="/exames"
-          className="p-4 bg-white shadow rounded-lg hover:bg-gray-100"
-        >
-          Exames agendados
-        </Link>
-        <Link
           to="/reagendamentos"
           className="p-4 bg-white shadow rounded-lg hover:bg-gray-100"
         >
