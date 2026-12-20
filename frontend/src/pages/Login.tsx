@@ -1,24 +1,36 @@
-import { useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Navigate, useLocation } from "react-router-dom";
 import { AuthForm } from "../context/FormContext";
 import { login } from "../services/authService";
 import { useAuth } from "../context/AuthContext";
+import { getErrorMessage } from "../utils/getErrorMessage";
 
 export const Login = () => {
-    const navigate = useNavigate();
-    const { login: doLogin } = useAuth();
+    const { token, login: doLogin } = useAuth();
+    const location = useLocation();
+    const [erro, setErro] = useState("");
+    const [carregando, setCarregando] = useState(false);
+
+    const sucesso = (location.state as { sucesso?: string } | null)?.sucesso;
+
+    if(token) {
+        return <Navigate to="/dashboard" replace />;
+    }
 
     const handleLogin = async (email: string, senha: string) => {
+        setErro("");
+        setCarregando(true);
+
         try {
             const { token } = await login(email, senha);
             doLogin(token);
-            navigate('/dashboard');
         } catch (error) {
-            console.error(error);
-            alert('Falha no login');
+            setErro(getErrorMessage(error, "Falha no login"));
+            setCarregando(false);
         }
     }
 
     return (
-        <AuthForm onSubmit={handleLogin} />
+        <AuthForm onSubmit={handleLogin} erro={erro} sucesso={sucesso} carregando={carregando} />
     )
 }
