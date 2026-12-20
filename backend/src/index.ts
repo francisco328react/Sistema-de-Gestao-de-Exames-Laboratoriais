@@ -1,6 +1,7 @@
 import "dotenv/config";
 import express, { NextFunction, Request, Response } from "express";
 import cors from "cors";
+import helmet from "helmet";
 import authRoutes from "./routes/authRoutes";
 import pacienteRoutes from "./routes/pacienteRoutes";
 import medicoRoutes from "./routes/medicoRoutes";
@@ -10,7 +11,8 @@ import laudoRoutes from "./routes/laudoRoutes";
 
 const app = express();
 
-app.use(cors());
+app.use(helmet());
+app.use(cors({ origin: process.env.FRONTEND_URL ?? "http://localhost:5173" }));
 app.use(express.json({ limit: "100kb" }));
 
 app.use(authRoutes);
