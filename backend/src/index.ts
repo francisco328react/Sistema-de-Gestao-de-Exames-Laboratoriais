@@ -1,5 +1,5 @@
 import "dotenv/config";
-import express from "express";
+import express, { NextFunction, Request, Response } from "express";
 import cors from "cors";
 import authRoutes from "./routes/authRoutes";
 import pacienteRoutes from "./routes/pacienteRoutes";
@@ -11,7 +11,7 @@ import laudoRoutes from "./routes/laudoRoutes";
 const app = express();
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: "100kb" }));
 
 app.use(authRoutes);
 app.use(pacienteRoutes);
@@ -19,6 +19,27 @@ app.use(medicoRoutes);
 app.use(exameRoutes);
 app.use(agendamentoRoutes);
 app.use(laudoRoutes);
+
+// Rota inexistente
+app.use((req: Request, res: Response) => {
+    res.status(404).json({ error: "Rota não encontrada" });
+});
+
+// Qualquer erro não tratado
+app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
+    if(err?.type === "entity.parse.failed") {
+        res.status(400).json({ error: "JSON inválido no corpo da requisição" });
+        return
+    }
+
+    if(err?.type === "entity.too.large") {
+        res.status(413).json({ error: "Corpo da requisição muito grande" });
+        return
+    }
+
+    console.error("Erro não tratado:", err);
+    res.status(500).json({ error: "Erro interno do servidor" });
+});
 
 const PORT = process.env.PORT || 3000;
 
